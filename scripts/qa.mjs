@@ -67,16 +67,16 @@ for(const [i,code] of adminScripts.entries())new vm.Script(code,{filename:"admin
 const adminFunction=readFileSync(new URL("../supabase/functions/masar-admin-users/index.ts",import.meta.url),"utf8");
 for(const token of ["auth.getUser","admin_users","createUser","user_metadata","display_name","set_display_name","temporary_password","must_change_password","SUPABASE_SERVICE_ROLE_KEY","current_period_end","admin_only","list_users","set_access"])assert.ok(adminFunction.includes(token),"admin function security missing: "+token);
 assert.ok(adminFunction.indexOf("auth.getUser")<adminFunction.indexOf("await req.json()"),"admin actions are parsed only after caller authentication");
-assert.ok(adminFunction.indexOf("if(!admin)return out({error:\"admin_only\"},403)")<adminFunction.indexOf('if(body.action==="create_user")'),"admin actions require confirmed administrator membership");
-assert.ok(adminFunction.includes('if(adminTarget)return out({error:"cannot_reset_admin"},403)'),"password reset cannot target another administrator");
-assert.ok(adminFunction.includes("if(subError){await db.auth.admin.deleteUser(data.user.id);return out({error:\"subscription_creation_failed\"},500)}"),"failed account activation rolls back the newly created auth user");
+assert.ok(adminFunction.indexOf('if(!admin)return out(req,{error:"admin_only"},403)')<adminFunction.indexOf('if(body.action==="create_user")'),"admin actions require confirmed administrator membership");
+assert.ok(adminFunction.includes('if(adminTarget)return out(req,{error:"cannot_reset_admin"},403)'),"password reset cannot target another administrator");
+assert.ok(adminFunction.includes("if(subError){await db.auth.admin.deleteUser(data.user.id);return out(req,{error:\"subscription_creation_failed\"},500)}"),"failed account activation rolls back the newly created auth user");
 assert.ok(account.includes('authSession.clear();session=null;user=null;showSession()'),"account logout clears the shared tab session");
 assert.ok(admin.includes('authSession.clear();session=null;$("panel").classList.add("hide")'),"admin logout clears the shared tab session");
 assert.ok(!/SUPABASE_SERVICE_ROLE_KEY|service_role|sb_secret_/i.test(account+admin+html),"browser pages contain no server-side Supabase key markers");
 assert.ok(adminFunction.includes("const base=stillActive&&existing.current_period_end?Date.parse(existing.current_period_end):now")&&adminFunction.includes("const end=permanent?null:"),"renewals extend from the current expiry when finite and preserve permanent access without an end date");
 assert.ok(adminFunction.includes(".test(email)")&&!adminFunction.includes(String.raw`\\s`)&&!adminFunction.includes(String.raw`\\.`),"admin email validation regex uses valid single escapes");
 assert.ok(adminFunction.includes('"Cache-Control":"no-store"'),"admin responses are not cached");
-assert.ok(adminFunction.includes('"Access-Control-Allow-Origin":"https://72miid.github.io"'),"admin CORS is restricted to the academy origin");
+assert.ok(adminFunction.includes('const allowedOrigins=new Set(["https://72miid.github.io","https://masar-trading-academy.vercel.app"])')&&adminFunction.includes("corsFor(req)"),"admin CORS allows only the configured academy origins");
 const migration=readFileSync(new URL("../supabase/migrations/202611120001_masar_accounts_subscriptions.sql",import.meta.url),"utf8");
 for(const token of ["enable row level security","subscription_select_own","payment_webhook_events","handle_new_user","provider_subscription_id","admin_users"])assert.ok(migration.includes(token),"database security/schema missing: "+token);
 const adminGrantMigration=readFileSync(new URL("../supabase/migrations/20261113115108_grant_service_role_admin_membership_read.sql",import.meta.url),"utf8");
@@ -122,6 +122,7 @@ const accessFunction=readFileSync(new URL("../supabase/functions/masar-access-ch
 for(const token of ["auth.getUser","admin_users","subscriptions","app_metadata","must_change_password","subscription_inactive"])assert.ok(accessFunction.includes(token),"server access gate missing: "+token);
 const changeFunction=readFileSync(new URL("../supabase/functions/masar-change-password/index.ts",import.meta.url),"utf8");
 for(const token of ["auth.getUser","app_metadata","updateUserById","password.length<8"])assert.ok(changeFunction.includes(token),"secure password change missing: "+token);
+assert.ok(changeFunction.includes('"https://masar-trading-academy.vercel.app"')&&changeFunction.includes("corsFor(req)"),"password change CORS permits the production Vercel origin");
 const app=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 for(const token of ["masar-access-check","academyApp","accessGate","sessionStorage"])assert.ok(app.includes(token),"academy access gate missing: "+token);
 const sw=readFileSync(new URL("../sw.js",import.meta.url),"utf8");
